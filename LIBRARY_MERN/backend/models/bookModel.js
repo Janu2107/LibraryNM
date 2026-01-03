@@ -1,18 +1,29 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
-const bookSchema = mongoose.Schema(
+const bookSchema = new mongoose.Schema(
   {
     title: {
       type: String,
       required: true,
+      trim: true,
     },
     author: {
       type: String,
       required: true,
+      trim: true,
     },
-    publishYear: {
+    category: {
+      type: String,
+      required: true,
+    },
+    publishedYear: {
       type: Number,
       required: true,
+    },
+    availableCopies: {
+      type: Number,
+      required: true,
+      min: 0, // 🔴 prevents negative stock
     },
   },
   {
@@ -20,4 +31,4 @@ const bookSchema = mongoose.Schema(
   }
 );
 
-export const Book = mongoose.model('Book', bookSchema);
+export const Book = mongoose.model("Book", bookSchema);

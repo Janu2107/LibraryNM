@@ -1,107 +1,133 @@
-import express from 'express';
-import { Book } from '../models/bookModel.js';
+import express from "express";
+import { Book } from "../models/bookModel.js";
 
 const router = express.Router();
 
-// Route for Save a new Book
-router.post('/', async (request, response) => {
+
+// 1️⃣ INSERT BOOK (Create)
+router.post("/", async (req, res) => {
   try {
-    if (
-      !request.body.title ||
-      !request.body.author ||
-      !request.body.publishYear
-    ) {
-      return response.status(400).send({
-        message: 'Send all required fields: title, author, publishYear',
-      });
+    const { title, author, category, publishedYear, availableCopies } = req.body;
+
+    if (!title || !author || !category || !publishedYear || availableCopies == null) {
+      return res.status(400).json({ message: "All fields are required" });
     }
-    const newBook = {
-      title: request.body.title,
-      author: request.body.author,
-      publishYear: request.body.publishYear,
-    };
 
-    const book = await Book.create(newBook);
+    if (availableCopies < 0) {
+      return res.status(400).json({ message: "Available copies cannot be negative" });
+    }
 
-    return response.status(201).send(book);
+    const book = await Book.create({
+      title,
+      author,
+      category,
+      publishedYear,
+      availableCopies,
+    });
+
+    res.status(201).json(book);
   } catch (error) {
-    console.log(error.message);
-    response.status(500).send({ message: error.message });
+    res.status(500).json({ message: error.message });
   }
 });
 
-// Route for Get All Books from database
-router.get('/', async (request, response) => {
+
+// 2️⃣ READ ALL BOOKS
+router.get("/", async (req, res) => {
   try {
     const books = await Book.find({});
-
-    return response.status(200).json({
-      count: books.length,
-      data: books,
-    });
+    res.status(200).json({ count: books.length, data: books });
   } catch (error) {
-    console.log(error.message);
-    response.status(500).send({ message: error.message });
+    res.status(500).json({ message: error.message });
   }
 });
 
-// Route for Get One Book from database by id
-router.get('/:id', async (request, response) => {
+
+// 📘 READ BOOKS BY CATEGORY
+router.get("/category/:category", async (req, res) => {
   try {
-    const { id } = request.params;
-
-    const book = await Book.findById(id);
-
-    return response.status(200).json(book);
+    const books = await Book.find({ category: req.params.category });
+    res.status(200).json(books);
   } catch (error) {
-    console.log(error.message);
-    response.status(500).send({ message: error.message });
+    res.status(500).json({ message: error.message });
   }
 });
 
-// Route for Update a Book
-router.put('/:id', async (request, response) => {
+
+// 📅 READ BOOKS AFTER 2015
+router.get("/after/2015", async (req, res) => {
   try {
-    if (
-      !request.body.title ||
-      !request.body.author ||
-      !request.body.publishYear
-    ) {
-      return response.status(400).send({
-        message: 'Send all required fields: title, author, publishYear',
-      });
-    }
-
-    const { id } = request.params;
-
-    const result = await Book.findByIdAndUpdate(id, request.body);
-
-    if (!result) {
-      return response.status(404).json({ message: 'Book not found' });
-    }
-
-    return response.status(200).send({ message: 'Book updated successfully' });
+    const books = await Book.find({ publishedYear: { $gt: 2015 } });
+    res.status(200).json(books);
   } catch (error) {
-    console.log(error.message);
-    response.status(500).send({ message: error.message });
+    res.status(500).json({ message: error.message });
   }
 });
 
-// Route for Delete a book
-router.delete('/:id', async (request, response) => {
+
+// 3️⃣ UPDATE COPIES (Increase / Decrease)
+router.put("/copies/:id", async (req, res) => {
   try {
-    const { id } = request.params;
+    const { change } = req.body; // +1 or -1
 
-    const result = await Book.findByIdAndDelete(id);
+    const book = await Book.findById(req.params.id);
+    if (!book) return res.status(404).json({ message: "Book not found" });
 
-    if (!result) {
-      return response.status(404).json({ message: 'Book not found' });
+    if (book.availableCopies + change < 0) {
+      return res.status(400).json({ message: "Negative stock not allowed" });
     }
 
-    return response.status(200).send({ message: 'Book deleted successfully' });
+    book.availableCopies += change;
+    await book.save();
+
+    res.status(200).json(book);
   } catch (error) {
-    console.log(error.message);
-    response.status(500).send({ message: error.message });
+    res.status(500).json({ message: error.message });
+  }
+});
+
+
+// 🔁 UPDATE CATEGORY
+router.put("/category/:id", async (req, res) => {
+  try {
+    const { category } = req.body;
+
+    if (!category) {
+      return res.status(400).json({ message: "Category is required" });
+    }
+
+    const book = await Book.findByIdAndUpdate(
+      req.params.id,
+      { category },
+      { new: true }
+    );
+
+    if (!book) return res.status(404).json({ message: "Book not found" });
+
+    res.status(200).json(book);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+
+// 4️⃣ DELETE BOOK IF COPIES = 0
+router.delete("/:id", async (req, res) => {
+  try {
+    const book = await Book.findById(req.params.id);
+
+    if (!book) return res.status(404).json({ message: "Book not found" });
+
+    if (book.availableCopies > 0) {
+      return res
+        .status(400)
+        .json({ message: "Book cannot be deleted unless copies are zero" });
+    }
+
+    await Book.findByIdAndDelete(req.params.id);
+    res.status(200).json({ message: "Book removed successfully" });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 });
 

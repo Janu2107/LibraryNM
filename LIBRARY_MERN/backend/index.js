@@ -1,22 +1,28 @@
 import express from "express";
 import mongoose from "mongoose";
 import { PORT, mongoDBURL } from "./config.js";
+import booksRoute from "./routes/booksRoute.js";
 
 const app = express();
 
+// middleware
+app.use(express.json());
+
+// test route
 app.get("/", (req, res) => {
-  return res.status(200).send("Welcome to Library Management System");
+  res.send("Library Management Backend Running");
 });
 
+// books API
+app.use("/books", booksRoute);
+
+// mongo
 mongoose
   .connect(mongoDBURL)
   .then(() => {
     console.log("MongoDB connected");
-
     app.listen(PORT, () => {
-      console.log(`App is listening on port: ${PORT}`);
+      console.log(`Server running at http://localhost:${PORT}`);
     });
   })
-  .catch((error) => {
-    console.log(error);
-  });
+  .catch((err) => console.log(err));
